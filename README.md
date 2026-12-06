@@ -1,5 +1,7 @@
 # CivicPulse – Real-time City Issues Map
 
+**Live demo: [civicpulse-jmh4.onrender.com](https://civicpulse-jmh4.onrender.com)**. It runs on a free server that sleeps when idle, so the first visit can take up to a minute to load.
+
 A civic complaints platform with a live city map. Citizens sign up and report problems (potholes, garbage, water leaks, streetlights …) with a pin, description and photo. Officials track and resolve them, and everyone can follow progress on the map, the Reports list and the Analytics dashboard. Drag, zoom or search, and the map loads the reports for whatever area is on screen. New reports and status changes show up instantly over Socket.IO.
 
 ![Desktop – issue preview](docs/screenshots/desktop-preview.png)
