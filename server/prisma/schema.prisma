@@ -1,0 +1,95 @@
+// CivicPulse – map-related data model.
+// If you are merging into an existing CivicPulse schema, keep your own User model
+// and add the fields/indexes from `Issue` and `Department` that you are missing.
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  CITIZEN
+  OFFICIAL
+  ADMIN
+}
+
+enum IssueCategory {
+  POTHOLE
+  GARBAGE
+  WATER_LEAKAGE
+  STREETLIGHT
+  DRAINAGE
+  TRAFFIC_SIGNAL
+  PUBLIC_INFRASTRUCTURE
+  OTHER
+}
+
+enum IssueStatus {
+  SUBMITTED
+  UNDER_REVIEW
+  ASSIGNED
+  IN_PROGRESS
+  RESOLVED
+  REJECTED
+}
+
+enum IssueSeverity {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+model User {
+  id        String   @id @default(cuid())
+  name      String
+  email     String   @unique
+  role      UserRole @default(CITIZEN)
+  /// scrypt hash ("scrypt$<salt>$<hash>"); null for accounts that cannot sign in
+  passwordHash String?
+  createdAt DateTime @default(now())
+  issues    Issue[]
+}
+
+model Department {
+  id     String  @id @default(cuid())
+  name   String  @unique
+  issues Issue[]
+}
+
+model Issue {
+  id           String        @id @default(cuid())
+  title        String
+  description  String
+  category     IssueCategory
+  status       IssueStatus   @default(SUBMITTED)
+  severity     IssueSeverity @default(MEDIUM)
+  latitude     Float
+  longitude    Float
+  address      String
+  photoUrl     String?
+  supportCount Int           @default(0)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  /// Set when the status becomes RESOLVED (cleared if reopened); drives resolution-time analytics.
+  resolvedAt   DateTime?
+
+  departmentId String?
+  department   Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+
+  // Private: never returned by public map endpoints.
+  reporterId String
+  reporter   User   @relation(fields: [reporterId], references: [id], onDelete: Cascade)
+
+  // Bounding-box lookups: range on latitude, then filter on longitude.
+  @@index([latitude, longitude])
+  @@index([status, category])
+  @@index([createdAt])
+  @@index([departmentId])
+}

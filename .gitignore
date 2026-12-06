@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.env
+.env.local
+.env.*.local
+*.log
+server/src/generated/
+server/.pgdata/
+server/.seeded
+server/uploads/
+client/e2e/screenshots/
+.DS_Store
