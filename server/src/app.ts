@@ -32,6 +32,8 @@ export function createApp(db: Db, events: IssueEvents): express.Express {
           "font-src": ["'self'", "https:", "data:"],
         },
       },
+      // OpenStreetMap's tile servers refuse requests that don't say which site they come from.
+      referrerPolicy: { policy: "strict-origin-when-cross-origin" },
     }),
   );
   app.use(compression());
