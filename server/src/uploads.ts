@@ -1,19 +1,23 @@
 /**
  * Complaint photos. POST /api/v1/uploads (signed in, multipart field "photo")
- * stores JPEG/PNG/WebP up to 5 MB under server/uploads/ with a random name and
- * returns { url: "/uploads/<name>" } to put in the report's photoUrl.
- * The file type is checked from its first bytes, not just the browser's label.
+ * stores a JPEG/PNG/WebP of up to 5 MB and returns { url: "/uploads/<name>" }
+ * to put in the report's photoUrl. The file type is checked from its first
+ * bytes, not just the browser's label.
+ *
+ * Photos are kept in the database (table "Photo"), so they survive restarts on
+ * hosts with a wiped disk. Photos saved to server/uploads/ by older versions
+ * are still served from there.
  */
 import { randomBytes } from "node:crypto";
-import { mkdirSync } from "node:fs";
-import { writeFile } from "node:fs/promises";
-import { join } from "node:path";
 import express, { Router } from "express";
 import { rateLimit } from "express-rate-limit";
 import multer from "multer";
 import { requireAuth } from "./auth.js";
+import type { Db } from "./db.js";
 
 const MAX_BYTES = 5 * 1024 * 1024;
+const NAME = /^([a-f0-9]{32})\.(jpg|png|webp)$/;
+const MIME = { jpg: "image/jpeg", png: "image/png", webp: "image/webp" } as const;
 
 function sniff(buf: Buffer): "jpg" | "png" | "webp" | null {
   if (buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return "jpg";
@@ -22,8 +26,7 @@ function sniff(buf: Buffer): "jpg" | "png" | "webp" | null {
   return null;
 }
 
-export function uploadsRouter(dir: string): { api: Router; files: express.Handler } {
-  mkdirSync(dir, { recursive: true });
+export function uploadsRouter(db: Db, legacyDir: string): { api: Router; files: express.Handler } {
   const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_BYTES, files: 1 } });
   const limiter = rateLimit({ windowMs: 60_000, limit: 20, standardHeaders: "draft-8", legacyHeaders: false, message: { error: "rate_limited" } });
   const api = Router();
@@ -43,7 +46,7 @@ export function uploadsRouter(dir: string): { api: Router; files: express.Handle
       }
       try {
         const name = `${randomBytes(16).toString("hex")}.${ext}`;
-        await writeFile(join(dir, name), file.buffer, { flag: "wx" });
+        await db.photo.create({ data: { name, mime: MIME[ext], data: new Uint8Array(file.buffer) } });
         res.status(201).json({ url: `/uploads/${name}` });
       } catch (e) {
         next(e);
@@ -51,7 +54,7 @@ export function uploadsRouter(dir: string): { api: Router; files: express.Handle
     });
   });
 
-  const serveStatic = express.static(dir, {
+  const legacy = express.static(legacyDir, {
     fallthrough: false,
     index: false,
     dotfiles: "deny",
@@ -59,11 +62,29 @@ export function uploadsRouter(dir: string): { api: Router; files: express.Handle
     immutable: true,
     setHeaders: (res) => res.setHeader("Content-Security-Policy", "default-src 'none'"),
   });
-  // Missing files and blocked paths (e.g. "..") all answer a plain 404.
-  const files: express.Handler = (req, res, next) =>
-    serveStatic(req, res, (err?: unknown) => {
-      if (res.headersSent) return next(err);
-      res.status(404).json({ error: "not_found" });
+  const notFound = (res: express.Response) => res.status(404).json({ error: "not_found" });
+
+  // Anything that isn't a well-formed photo name (e.g. "..") is a plain 404.
+  const files: express.Handler = async (req, res, next) => {
+    const name = req.path.replace(/^\//, "");
+    if (req.method !== "GET" && req.method !== "HEAD") return notFound(res);
+    if (!NAME.test(name)) return notFound(res);
+    try {
+      const photo = await db.photo.findUnique({ where: { name } });
+      if (photo) {
+        res.setHeader("Content-Type", photo.mime);
+        res.setHeader("Cache-Control", "public, max-age=604800, immutable");
+        res.setHeader("Content-Security-Policy", "default-src 'none'");
+        res.setHeader("X-Content-Type-Options", "nosniff");
+        res.end(Buffer.from(photo.data));
+        return;
+      }
+    } catch (e) {
+      return next(e);
+    }
+    legacy(req, res, () => {
+      if (!res.headersSent) notFound(res);
     });
+  };
   return { api, files };
 }

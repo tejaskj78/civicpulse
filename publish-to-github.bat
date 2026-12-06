@@ -27,7 +27,13 @@ git config user.name >nul 2>nul || git config user.name "Tejas K J"
 git config user.email >nul 2>nul || git config user.email "tejaskj78@users.noreply.github.com"
 
 git add -A >> "%LOG%" 2>&1
-git commit -m "CivicPulse: live city-issues map with reports, analytics and official dashboard" >> "%LOG%" 2>&1
+if exist commit-message.txt (
+  git reset -q commit-message.txt
+  git commit -F commit-message.txt >> "%LOG%" 2>&1
+  del commit-message.txt
+) else (
+  git commit -m "Update CivicPulse" >> "%LOG%" 2>&1
+)
 git branch -M main >> "%LOG%" 2>&1
 git remote remove origin >nul 2>nul
 git remote add origin https://github.com/tejaskj78/civicpulse.git >> "%LOG%" 2>&1

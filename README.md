@@ -8,7 +8,7 @@ A civic complaints platform with a live city map. Citizens sign up and report pr
 
 ## Features
 
-- **Accounts and roles.** Citizens sign up and report issues. The **first account becomes the admin**, who can make other accounts **officials** in Settings. Officials change a report's status, department and severity. Passwords are hashed with scrypt, and sessions use JWT.
+- **Accounts and roles.** Citizens sign up and report issues. The **first account becomes the admin** (on a hosted install, only the emails in `ADMIN_EMAILS` do), who can make other accounts **officials** in Settings. Officials change a report's status, department and severity. Passwords are hashed with scrypt, and sessions use JWT.
 - **Report an issue.** Drag the map to put a pin on the problem (or use GPS), pick a category and severity, and add a description, an address (pre-filled from OpenStreetMap) and an optional photo (JPG/PNG/WebP up to 5 MB, type checked from the file's bytes). New reports are routed to a department automatically.
 - **Pages.** Reports (searchable, filterable, paginated list with a detail page), Analytics (KPIs, reported-vs-resolved trend, by category, by status, per department, each with a table view) and Settings (account, map defaults, home area, live updates, and roles for admins).
 - **No demo data.** A new install starts empty, with only the six departments. `npm run db:seed:demo` exists for test databases only, and `npm run db:remove-demo` cleans it out.
@@ -64,6 +64,18 @@ npm run dev                     # http://localhost:5180
 Open the app, click **Report issue** and create an account. The first account is the admin.
 
 Open http://localhost:5180. Add `?debug=1` to see fetch, cache and marker-diff timings.
+
+## Hosting it for free (Render + Neon)
+
+The whole app runs as one Node server: it serves the built website, the API and the live updates. Complaint photos are stored in the database, so nothing is lost when a free host wipes its disk.
+
+1. **Database:** create a free project on [Neon](https://neon.tech) and copy its connection string.
+2. **Server:** on [Render](https://render.com) choose **New → Blueprint** and pick this repository. `render.yaml` sets everything up. When asked, paste:
+   - `DATABASE_URL`: the Neon connection string
+   - `ADMIN_EMAILS`: your email. Sign up on the live site with it to become the admin.
+3. Render runs `npm run build` (builds the website and server, applies database migrations, creates the departments) and then `npm start`.
+
+On Render's free plan the server sleeps after 15 minutes without visitors, so the first visit after a quiet spell takes about a minute to load.
 
 ## Tests
 

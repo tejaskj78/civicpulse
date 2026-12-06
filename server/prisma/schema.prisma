@@ -93,3 +93,12 @@ model Issue {
   @@index([createdAt])
   @@index([departmentId])
 }
+
+/// Complaint photos live in the database so they survive restarts on hosts
+/// whose disk is wiped (e.g. free cloud instances). Served at /uploads/<name>.
+model Photo {
+  name      String   @id // "<32 hex>.<jpg|png|webp>"
+  mime      String
+  data      Bytes
+  createdAt DateTime @default(now())
+}

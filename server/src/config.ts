@@ -17,7 +17,17 @@ export const config = {
   databaseUrl: process.env.DATABASE_URL ?? "",
   jwtSecret: process.env.JWT_SECRET ?? (nodeEnv === "production" ? "" : "dev-only-change-me"),
   /** Comma-separated list of allowed browser origins for CORS + Socket.IO. */
-  corsOrigins: (process.env.CORS_ORIGINS ?? "http://localhost:5180").split(",").map((s) => s.trim()).filter(Boolean),
+  corsOrigins: (process.env.CORS_ORIGINS ?? process.env.RENDER_EXTERNAL_URL ?? "http://localhost:5180").split(",").map((s) => s.trim()).filter(Boolean),
+  /**
+   * Emails that become ADMIN when they sign up (comma-separated). Set this on a
+   * public deployment so a stranger can't claim admin by registering first.
+   * When empty, the very first account becomes ADMIN (fine for a local install).
+   */
+  adminEmails: (process.env.ADMIN_EMAILS ?? "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean),
+  /** Built website (client/dist). When it exists the API server also serves the site. */
+  clientDist: resolve(process.env.CLIENT_DIST ?? "../client/dist"),
+  /** Number of reverse proxies in front of the server (for client IPs in rate limits). */
+  trustProxy: num("TRUST_PROXY", 1),
   /** Lets `POST /api/v1/dev/token` mint test JWTs. Never enabled in production. */
   allowDevTokens: nodeEnv !== "production" && process.env.ALLOW_DEV_TOKENS === "true",
 

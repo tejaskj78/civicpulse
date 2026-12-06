@@ -1,0 +1,12 @@
+{
+  "name": "civicpulse",
+  "private": true,
+  "description": "Builds and runs the whole app as one server (used by the hosted demo). For local use run start.bat.",
+  "scripts": {
+    "build": "npm ci --prefix client --include=dev && npm run build --prefix client && npm ci --prefix server --include=dev && npm run build --prefix server && npm run db:deploy --prefix server",
+    "start": "npm start --prefix server"
+  },
+  "engines": {
+    "node": ">=20.19"
+  }
+}

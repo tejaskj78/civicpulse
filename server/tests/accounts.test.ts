@@ -1,4 +1,4 @@
-import { mkdtempSync, readdirSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import request from "supertest";
@@ -30,6 +30,7 @@ beforeAll(async () => {
   // Start from no admin so "first account becomes admin" is testable even after other test files.
   await db.issue.deleteMany({});
   await db.user.deleteMany({});
+  await db.photo.deleteMany({});
   for (const name of ["Roads & Infrastructure", "Water Supply & Sewerage", "Solid Waste Management"]) {
     await db.department.upsert({ where: { name }, update: {}, create: { name } });
   }
@@ -112,7 +113,7 @@ describe("reporting a complaint", () => {
     expect(ok.status).toBe(201);
     expect(ok.body.url).toMatch(/^\/uploads\/[a-f0-9]{32}\.png$/);
     photoUrl = ok.body.url;
-    expect(readdirSync(uploadsDir)).toHaveLength(1);
+    expect(await db.photo.count()).toBe(1);
     const served = await request(app).get(photoUrl);
     expect(served.status).toBe(200);
     expect(served.headers["content-type"]).toBe("image/png");

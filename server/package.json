@@ -15,7 +15,8 @@
     "db:local": "tsx scripts/local-db.ts",
     "db:seed:demo": "tsx prisma/seed.ts --demo",
     "db:remove-demo": "tsx scripts/remove-demo.ts",
-    "admin:reset": "tsx scripts/reset-admin.ts"
+    "admin:reset": "tsx scripts/reset-admin.ts",
+    "db:deploy": "prisma migrate deploy && tsx prisma/seed.ts"
   },
   "type": "module",
   "dependencies": {

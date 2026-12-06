@@ -1,7 +1,8 @@
 /**
  * Accounts.
- *  POST /auth/register  name, email, password → token. The very first account
- *                       becomes ADMIN (bootstraps a fresh install); others are CITIZEN.
+ *  POST /auth/register  name, email, password → token. Emails listed in ADMIN_EMAILS
+ *                       become ADMIN; with none listed, the very first account does
+ *                       (bootstraps a local install). Everyone else is CITIZEN.
  *  POST /auth/login     email, password → token
  *  GET  /auth/me
  *  GET  /users          ADMIN: list accounts
@@ -11,6 +12,7 @@ import { Router } from "express";
 import { rateLimit } from "express-rate-limit";
 import { z } from "zod";
 import { hashPassword, requireAuth, requireRole, signToken, verifyPassword } from "../auth.js";
+import { config } from "../config.js";
 import type { Db } from "../db.js";
 import { UserRole } from "../generated/prisma/client.js";
 
@@ -51,8 +53,13 @@ export function usersRouter(db: Db): Router {
       }
       const passwordHash = await hashPassword(password);
       const user = await db.$transaction(async (tx) => {
-        const admins = await tx.user.count({ where: { role: "ADMIN" } });
-        return tx.user.create({ data: { name, email, passwordHash, role: admins === 0 ? "ADMIN" : "CITIZEN" }, select: publicUser });
+        let role: UserRole = "CITIZEN";
+        if (config.adminEmails.length > 0) {
+          if (config.adminEmails.includes(email)) role = "ADMIN";
+        } else if ((await tx.user.count({ where: { role: "ADMIN" } })) === 0) {
+          role = "ADMIN";
+        }
+        return tx.user.create({ data: { name, email, passwordHash, role }, select: publicUser });
       });
       res.status(201).json({ token: signToken({ id: user.id, role: user.role }), user });
     } catch (err) {

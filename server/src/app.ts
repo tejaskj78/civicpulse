@@ -1,5 +1,7 @@
 import compression from "compression";
 import cors from "cors";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import express, { type ErrorRequestHandler } from "express";
 import helmet from "helmet";
 import { z } from "zod";
@@ -15,9 +17,23 @@ import type { IssueEvents } from "./realtime.js";
 
 export function createApp(db: Db, events: IssueEvents): express.Express {
   const app = express();
-  app.set("trust proxy", 1); // correct client IPs for rate limiting behind one proxy
+  app.set("trust proxy", config.trustProxy); // correct client IPs for rate limiting behind a proxy
   app.disable("x-powered-by");
-  app.use(helmet());
+  app.use(
+    helmet({
+      contentSecurityPolicy: {
+        directives: {
+          // The map pulls tiles, satellite imagery and search results from other
+          // sites (OpenStreetMap, Esri, Photon, or Google when configured).
+          "script-src": ["'self'", "https://maps.googleapis.com", "https://maps.gstatic.com"],
+          "img-src": ["'self'", "data:", "blob:", "https:"],
+          "connect-src": ["'self'", "https:", "wss:"],
+          "worker-src": ["'self'", "blob:"],
+          "font-src": ["'self'", "https:", "data:"],
+        },
+      },
+    }),
+  );
   app.use(compression());
   app.use(cors({ origin: config.corsOrigins, credentials: true }));
   app.use(express.json({ limit: "32kb" }));
@@ -26,7 +42,7 @@ export function createApp(db: Db, events: IssueEvents): express.Express {
     res.json({ ok: true });
   });
 
-  const uploads = uploadsRouter(config.uploadsDir);
+  const uploads = uploadsRouter(db, config.uploadsDir);
   app.use("/uploads", uploads.files);
   app.use("/api/v1", issuesRouter(db, events));
   app.use("/api/v1", usersRouter(db));
@@ -50,6 +66,17 @@ export function createApp(db: Db, events: IssueEvents): express.Express {
         return;
       }
       res.json({ token: signToken({ id: user.id, role: user.role }), role: user.role, roles: Object.values(UserRole) });
+    });
+  }
+
+  // The website itself, when it has been built (production / hosted install).
+  // In development Vite serves it instead and proxies /api here.
+  const indexHtml = join(config.clientDist, "index.html");
+  if (existsSync(indexHtml)) {
+    app.use(express.static(config.clientDist, { index: false, maxAge: "1h" }));
+    app.get(/^\/(?!api\/|socket\.io\/|uploads\/).*/, (_req, res) => {
+      res.setHeader("Cache-Control", "no-cache");
+      res.sendFile(indexHtml);
     });
   }
 
